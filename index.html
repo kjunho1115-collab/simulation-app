@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>체내 약물 농도 및 화학 평형 시뮬레이션</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;700&display=swap');
+        body {
+            font-family: 'Inter', 'Noto Sans KR', sans-serif;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col">
+
+    <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-50 px-6 py-4">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+                <div class="flex items-center gap-2 text-xs font-semibold text-emerald-400 tracking-wider uppercase">
+                    <span class="px-2 py-0.5 bg-emerald-500/10 rounded-full border border-emerald-500/20">속초고등학교 2학년 1학기 화학 수행</span>
+                    <span>바이브코딩 기반 화학 시뮬레이션</span>
+                </div>
+                <h1 class="text-2xl font-bold text-white mt-1 flex items-center gap-2">
+                    <i class="fa-solid fa-prescription-bottle-medical text-emerald-500"></i>
+                    체내 약물 농도 및 동적 평형 시뮬레이터 (24시간 실시간 분석)
+                </h1>
+            </div>
+            <div class="text-right text-xs text-slate-400">
+                <p>학번 및 이름: <span class="text-slate-200 font-semibold">20203 권준호</span></p>
+                <p>주제: <span class="text-slate-200 font-semibold">혈액 속 약물 농도 예측 및 동적 평형 탐구</span></p>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-7xl w-full mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <section class="lg:col-span-4 bg-slate-800/50 border border-slate-700/50 rounded-2xl p-5 flex flex-col gap-6 backdrop-blur">
+            <div>
+                <h2 class="text-lg font-bold text-white mb-3 flex items-center gap-2">
+                    <i class="fa-solid fa-sliders text-emerald-400"></i>
+                    설정 및 제어
+                </h2>
+                <p class="text-xs text-slate-400 leading-relaxed">
+                    원하는 약물 모델을 선택하거나 아래 슬라이더를 조절하여 24시간 동안의 체내 농도 감쇄와 정반응/역반응 속도를 직접 실험해보세요.
+                </p>
+            </div>
+
+            <div class="space-y-2">
+                <label class="text-xs font-semibold text-slate-300 uppercase tracking-wider">대표 약물 프리셋</label>
+                <div class="grid grid-cols-3 gap-2">
+                    <button onclick="applyPreset('aspirin')" id="btn-aspirin" class="preset-btn px-3 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 border border-slate-600 text-xs font-medium transition-all text-center">
+                        <span class="block font-bold text-white mb-0.5">아스피린</span>
+                        <span class="text-[10px] text-slate-400">반감기 ~3h</span>
+                    </button>
+                    <button onclick="applyPreset('ibuprofen')" id="btn-ibuprofen" class="preset-btn px-3 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 border border-slate-600 text-xs font-medium transition-all text-center">
+                        <span class="block font-bold text-white mb-0.5">이부프로펜</span>
+                        <span class="text-[10px] text-slate-400">반감기 ~2h</span>
+                    </button>
+                    <button onclick="applyPreset('caffeine')" id="btn-caffeine" class="preset-btn px-3 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 border border-slate-600 text-xs font-medium transition-all text-center">
+                        <span class="block font-bold text-white mb-0.5">카페인</span>
+                        <span class="text-[10px] text-slate-400">반감기 ~5h</span>
+                    </button>
+                </div>
+            </div>
+
+            <hr class="border-slate-700/60">
+
+            <div class="space-y-5">
+                <div class="space-y-2">
+                    <div class="flex justify-between items-center">
+                        <label for="param-init-conc" class="text-sm font-medium text-slate-300 flex items-center gap-1.5">
+                            <i class="fa-solid fa-droplet text-blue-400 text-xs"></i>
+                            초기 약물 투여량 ($C_0$)
+                        </label>
+                        <span id="val-init-conc" class="text-sm font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">100 ppm</span>
+                    </div>
+                    <input type="range" id="param-init-conc" min="10" max="200" value="100" step="5" class="w-full accent-emerald-500 bg-slate-700 h-1.5 rounded-lg appearance-none cursor-pointer">
+                    <div class="flex justify-between text-[10px] text-slate-500">
+                        <span>낮음 (10 ppm)</span>
+                        <span>높음 (200 ppm)</span>
+                    </div>
+                </div>
+
+                <div class="space-y-2">
+                    <div class="flex justify-between items-center">
+                        <label for="param-half-life" class="text-sm font-medium text-slate-300 flex items-center gap-1.5">
+                            <i class="fa-solid fa-clock-rotate-left text-indigo-400 text-xs"></i>
+                            약물 반감기 ($t_{1/2}$)
+                        </label>
+                        <span id="val-half-life" class="text-sm font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">3.0 시간</span>
+                    </div>
+                    <input type="range" id="param-half-life" min="0.5" max="12.0" value="3.0" step="0.5" class="w-full accent-emerald-500 bg-slate-700 h-1.5 rounded-lg appearance-none cursor-pointer">
+                    <div class="flex justify-between text-[10px] text-slate-500">
+                        <span>빠른 대사 (0.5h)</span>
+                        <span>느린 대사 (12.0h)</span>
+                    </div>
+                </div>
+
+                <div class="space-y-2">
+                    <div class="flex justify-between items-center">
+                        <label for="param-forward-rate" class="text-sm font-medium text-slate-300 flex items-center gap-1.5">
+                            <i class="fa-solid fa-right-long text-amber-400 text-xs"></i>
+                            정반응 속도 상수 ($k_f$)
+                        </label>
+                        <span id="val-forward-rate" class="text-sm font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">0.15 /h</span>
+                    </div>
+                    <input type="range" id="param-forward-rate" min="0.01" max="0.50" value="0.15" step="0.01" class="w-full accent-emerald-500 bg-slate-700 h-1.5 rounded-lg appearance-none cursor-pointer">
+                    <div class="flex justify-between text-[10px] text-slate-500">
+                        <span>느림 (0.01)</span>
+                        <span>빠름 (0.50)</span>
+                    </div>
+                </div>
+
+                <div class="space-y-2">
+                    <div class="flex justify-between items-center">
+                        <label for="param-reverse-rate" class="text-sm font-medium text-slate-300 flex items-center gap-1.5">
+                            <i class="fa-solid fa-left-long text-rose-400 text-xs"></i>
+                            역반응 속도 상수 ($k_r$)
+                        </label>
+                        <span id="val-reverse-rate" class="text-sm font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">0.05 /h</span>
+                    </div>
+                    <input type="range" id="param-reverse-rate" min="0.01" max="0.50" value="0.05" step="0.01" class="w-full accent-emerald-500 bg-slate-700 h-1.5 rounded-lg appearance-none cursor-pointer">
+                    <div class="flex justify-between text-[10px] text-slate-500">
+                        <span>느림 (0.01)</span>
+                        <span>빠름 (0.50)</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-auto pt-4 border-t border-slate-700/60 flex gap-2">
+                <button onclick="toggleSimulation()" id="btn-play-pause" class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold py-2.5 px-4 rounded-xl transition-all flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-play"></i>
+                    시뮬레이션 시작
+                </button>
+                <button onclick="resetSimulation()" class="bg-slate-700 hover:bg-slate-600 text-white font-medium py-2.5 px-4 rounded-xl transition-all flex items-center justify-center" title="초기화">
+                    <i class="fa-solid fa-rotate-left"></i>
+                </button>
+            </div>
+        </section>
+
+        <div class="lg:col-span-8 flex flex-col gap-6">
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-slate-800/50 border border-slate-700/50 rounded-2xl p-5 flex flex-col backdrop-blur h-[320px]">
+                    <div class="flex justify-between items-center mb-2">
+                        <h3 class="text-sm font-bold text-white flex items-center gap-1.5">
+                            <i class="fa-solid fa-chart-line text-emerald-400 animate-pulse"></i>
+                            체내 약물 농도 곡선 (실시간 측정)
+                        </h3>
+                        <span class="text-[10px] text-slate-400 px-2 py-0.5 bg-slate-700 rounded-md">식: $C(t) = C_0 \cdot (1/2)^{t/t_{1/2}}$</span>
+                    </div>
+                    <div class="relative flex-grow min-h-0 w-full">
+                        <canvas id="chart-decay"></canvas>
+                    </div>
+                </div>
+
+                <div class="bg-slate-800/50 border border-slate-700/50 rounded-2xl p-5 flex flex-col backdrop-blur h-[320px]">
+                    <div class="flex justify-between items-center mb-2">
+                        <h3 class="text-sm font-bold text-white flex items-center gap-1.5">
+                            <i class="fa-solid fa-chart-area text-amber-400"></i>
+                            24시간 화학 평형 실시간 곡선
+                        </h3>
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-[10px] text-slate-400">평형 여부:</span>
+                            <span id="equilibrium-badge-top" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-700 text-slate-400">대기 중</span>
+                        </div>
+                    </div>
+                    <div class="relative flex-grow min-h-0 w-full">
+                        <canvas id="chart-equilibrium"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+                
+                <div class="md:col-span-7 bg-slate-800/50 border border-slate-700/50 rounded-2xl p-5 flex flex-col backdrop-blur">
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="text-sm font-bold text-white flex items-center gap-1.5">
+                            <i class="fa-solid fa-circle-nodes text-indigo-400"></i>
+                            동적 평형 분자 모형 (2D 실시간 상태)
+                        </h3>
+                        <div class="flex gap-3 text-[10px]">
+                            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-blue-500 inline-block"></span> 활성 상태 (A)</span>
+                            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span> 비활성 상태 (B)</span>
+                        </div>
+                    </div>
+                    
+                    <div class="relative bg-slate-950/80 rounded-xl overflow-hidden border border-slate-800 aspect-[16/9] w-full flex items-center justify-center">
+                        <canvas id="canvas-particles" class="absolute inset-0 w-full h-full"></canvas>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-2 text-center">
+                        * 파란색(활성 약물)이 정반응을 통해 빨간색(비활성 대사물)으로 바뀌고, 다시 역반응을 통해 환원되는 동적 평형 분자 이동을 가시화합니다.
+                    </p>
+                </div>
+
+                <div class="md:col-span-5 bg-slate-800/50 border border-slate-700/50 rounded-2xl p-5 flex flex-col justify-between backdrop-blur">
+                    <div>
+                        <div class="flex justify-between items-center mb-3">
+                            <h3 class="text-sm font-bold text-white flex items-center gap-1.5">
+                                <i class="fa-solid fa-square-poll-vertical text-emerald-400"></i>
+                                실시간 평형 상태 정보
+                            </h3>
+                            <span id="equilibrium-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-700 text-slate-400 border border-slate-600 transition-all">
+                                <i class="fa-solid fa-circle-minus mr-1"></i>대기 중
+                            </span>
+                        </div>
+                        
+                        <div id="status-card" class="bg-blue-500/10 border border-blue-500/20 rounded-xl p-3 mb-4 transition-all">
+                            <div class="flex items-start gap-2.5">
+                                <span id="status-icon" class="text-blue-400 text-base mt-0.5"><i class="fa-solid fa-circle-info"></i></span>
+                                <div>
+                                    <h4 id="status-title" class="text-xs font-bold text-slate-200">초기 상태 설정 중</h4>
+                                    <p id="status-desc" class="text-[11px] text-slate-400 mt-0.5">시뮬레이션을 재생하면 24시간 동안의 약물 분해 반응 및 평형화 과정이 시작됩니다.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="space-y-3">
+                            <div class="flex justify-between items-center text-xs border-b border-slate-700/50 pb-2">
+                                <span class="text-slate-400">평형 상수 ($K_c = k_f/k_r$)</span>
+                                <span id="val-kc" class="font-semibold text-slate-200">3.00</span>
+                            </div>
+                            <div class="flex justify-between items-center text-xs border-b border-slate-700/50 pb-2">
+                                <span class="text-slate-400">현재 반응 지수 ($Q$)</span>
+                                <span id="val-qc" class="font-semibold text-slate-200">0.00</span>
+                            </div>
+                            <div class="flex justify-between items-center text-xs border-b border-slate-700/50 pb-2">
+                                <span class="text-slate-400">활성 약물 비율 (A)</span>
+                                <span id="val-percent-a" class="font-semibold text-blue-400">100 %</span>
+                            </div>
+                            <div class="flex justify-between items-center text-xs">
+                                <span class="text-slate-400">비활성 대사 비율 (B)</span>
+                                <span id="val-percent-b" class="font-semibold text-rose-400">0 %</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 bg-slate-900/40 p-3 rounded-xl border border-slate-700/40">
+                        <h4 class="text-xs font-semibold text-emerald-400 flex items-center gap-1">
+                            <i class="fa-solid fa-lightbulb"></i>
+                            동적 평형(Dynamic Equilibrium)이란?
+                        </h4>
+                        <p class="text-[10px] text-slate-400 mt-1 leading-relaxed">
+                            겉보기에는 반응이 멈춘 것처럼 보이지만, 실제로는 <strong>정반응 속도와 역반응 속도가 같아져서</strong> 반응물(A)과 생성물(B)의 농도가 일정하게 유지되는 상태입니다.
+                        </p>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <footer class="mt-auto border-t border-slate-800 bg-slate-950/60 py-4 px-6 text-center text-xs text-slate-500">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-2">
+            <p>© 2026 속초고등학교 화학 시뮬레이션 프로젝트. Designed by 20203 권준호.</p>
+            <p class="flex gap-4">
+                <span>지수 감쇄: $C = C_0 e^{-\lambda t}$</span>
+                <span>반감기 공식: $t_{1/2} = \ln 2 / \lambda$</span>
+                <span>동적 평형: $A \rightleftharpoons B$</span>
+            </p>
+        </div>
+    </footer>
+
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$']],
+                displayMath: [['$$', '$$']]
+            },
+            svg: {
+                fontCache: 'global'
+            }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+    <script>
+        // System variables
+        let isRunning = false;
+        let simInterval = null;
+        let time = 0; // x-axis time in hours
+        let currentA = 100; // Active concentration
+        let currentB = 0;   // Inactive concentration
+
+        // Configuration defaults
+        let initConc = 100;
+        let halfLife = 3.0;
+        let k_f = 0.15;
+        let k_r = 0.05;
+
+        // DOM elements
+        const playBtn = document.getElementById('btn-play-pause');
+        const inputInitConc = document.getElementById('param-init-conc');
+        const inputHalfLife = document.getElementById('param-half-life');
+        const inputKf = document.getElementById('param-forward-rate');
+        const inputKr = document.getElementById('param-reverse-rate');
+
+        const valInitConc = document.getElementById('val-init-conc');
+        const valHalfLife = document.getElementById('val-half-life');
+        const valKf = document.getElementById('val-forward-rate');
+        const valKr = document.getElementById('val-reverse-rate');
+
+        // Status Card elements
+        const statusCard = document.getElementById('status-card');
+        const statusIcon = document.getElementById('status-icon');
+        const statusTitle = document.getElementById('status-title');
+        const statusDesc = document.getElementById('status-desc');
+
+        const labelKc = document.getElementById('val-kc');
+        const labelQc = document.getElementById('val-qc');
+        const labelPercentA = document.getElementById('val-percent-a');
+        const labelPercentB = document.getElementById('val-percent-b');
+        const equilibriumBadge = document.getElementById('equilibrium-badge');
+        const equilibriumBadgeTop = document.getElementById('equilibrium-badge-top');
+
+        // Particle canvas setup
+        const canvas = document.getElementById('canvas-particles');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        const MAX_PARTICLES = 120;
+
+        // Particle Class definition
+        class Particle {
+            constructor(type) {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.vx = (Math.random() - 0.5) * 1.5;
+                this.vy = (Math.random() - 0.5) * 1.5;
+                this.radius = 4;
+                this.type = type; // 'A' (active - blue), 'B' (inactive - rose)
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                if (this.type === 'A') {
+                    ctx.fillStyle = '#3b82f6'; // Bright blue
+                    ctx.shadowColor = '#3b82f6';
+                    ctx.shadowBlur = 4;
+                } else {
+                    ctx.fillStyle = '#f43f5e'; // Deep pink/rose
+                    ctx.shadowColor = '#f43f5e';
+                    ctx.shadowBlur = 4;
+                }
+                ctx.fill();
+                ctx.shadowBlur = 0; // reset
+                ctx.closePath();
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+
+                // Boundary collision
+                if (this.x - this.radius < 0 || this.x + this.radius > canvas.width) this.vx *= -1;
+                if (this.y - this.radius < 0 || this.y + this.radius > canvas.height) this.vy *= -1;
+            }
+        }
+
+        // Initialize particles based on percentages
+        function initParticles() {
+            particles = [];
+            const countA = Math.round((currentA / (currentA + currentB)) * MAX_PARTICLES) || 0;
+            const countB = MAX_PARTICLES - countA;
+
+            for (let i = 0; i < countA; i++) particles.push(new Particle('A'));
+            for (let i = 0; i < countB; i++) particles.push(new Particle('B'));
+        }
+
+        // Animate particles & process probability-based chemical reactions
+        function updateParticleVisualization() {
+            // Resize canvas to match container scale
+            if (canvas.width !== canvas.clientWidth || canvas.height !== canvas.clientHeight) {
+                canvas.width = canvas.clientWidth;
+                canvas.height = canvas.clientHeight;
+                initParticles();
+            }
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Dynamic Reaction Process inside particle grid
+            particles.forEach(p => {
+                p.update();
+                p.draw();
+
+                // Reaction conversions matching current rates
+                if (isRunning) {
+                    if (p.type === 'A' && Math.random() < k_f * 0.02) {
+                        p.type = 'B';
+                    } else if (p.type === 'B' && Math.random() < k_r * 0.02) {
+                        p.type = 'A';
+                    }
+                }
+            });
+
+            requestAnimationFrame(updateParticleVisualization);
+        }
+
+        // Setup Charts (24 Hours scale)
+        let decayChart, eqChart;
+        const maxDataPoints = 49; // 0h to 24h with 0.5h step
+        let decayLabels = Array.from({length: maxDataPoints}, (_, i) => (i * 0.5).toFixed(1));
+        let decayDataTheoretical = []; // Target reference line
+        let decayDataRealtime = [];    // Progressive actual measurement data
+        let eqLabels = [];
+        let eqDataA = [];
+        let eqDataB = [];
+
+        function initCharts() {
+            // Chart 1: Exponential decay initial preview (24 Hours)
+            const ctxDecay = document.getElementById('chart-decay').getContext('2d');
+            
+            // Generate theoretical decay data
+            calculateDecayCurve();
+
+            decayChart = new Chart(ctxDecay, {
+                type: 'line',
+                data: {
+                    labels: decayLabels,
+                    datasets: [
+                        {
+                            label: '실시간 체내 농도 (ppm)',
+                            data: decayDataRealtime,
+                            borderColor: '#10b981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                            fill: true,
+                            tension: 0.4,
+                            borderWidth: 3,
+                            pointRadius: 2,
+                        },
+                        {
+                            label: '이론적 예측 곡선 (가이드)',
+                            data: decayDataTheoretical,
+                            borderColor: 'rgba(148, 163, 184, 0.25)',
+                            borderDash: [5, 5],
+                            fill: false,
+                            tension: 0.4,
+                            borderWidth: 1.5,
+                            pointRadius: 0,
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { 
+                            display: true,
+                            labels: { color: '#cbd5e1', boxWidth: 12, font: { size: 10 } }
+                        },
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: 'rgba(148, 163, 184, 0.05)' },
+                            ticks: { color: '#94a3b8', font: { size: 9 } },
+                            title: { display: true, text: '시간 (Hours)', color: '#64748b', font: { size: 10 } }
+                        },
+                        y: {
+                            grid: { color: 'rgba(148, 163, 184, 0.05)' },
+                            ticks: { color: '#94a3b8', font: { size: 9 } },
+                            title: { display: true, text: '농도 (ppm)', color: '#64748b', font: { size: 10 } },
+                            min: 0,
+                            max: 200
+                        }
+                    }
+                }
+            });
+
+            // Chart 2: Chemical Equilibrium Chart (Dynamic up to 24 Hours)
+            const ctxEq = document.getElementById('chart-equilibrium').getContext('2d');
+            eqChart = new Chart(ctxEq, {
+                type: 'line',
+                data: {
+                    labels: eqLabels,
+                    datasets: [
+                        {
+                            label: '활성 약물 [A]',
+                            data: eqDataA,
+                            borderColor: '#3b82f6',
+                            backgroundColor: 'rgba(59, 130, 246, 0.05)',
+                            tension: 0.3,
+                            borderWidth: 2.5,
+                            pointRadius: 0
+                        },
+                        {
+                            label: '비활성 대사물 [B]',
+                            data: eqDataB,
+                            backgroundColor: 'rgba(244, 63, 94, 0.05)',
+                            borderColor: '#f43f5e',
+                            tension: 0.3,
+                            borderWidth: 2.5,
+                            pointRadius: 0
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: { color: '#cbd5e1', boxWidth: 12, font: { size: 10 } }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: 'rgba(148, 163, 184, 0.03)' },
+                            ticks: { color: '#94a3b8', font: { size: 9 } },
+                            title: { display: true, text: '시간 (Hours)', color: '#64748b', font: { size: 10 } }
+                        },
+                        y: {
+                            grid: { color: 'rgba(148, 163, 184, 0.05)' },
+                            ticks: { color: '#94a3b8', font: { size: 9 } },
+                            title: { display: true, text: '상대 농도 (%)', color: '#64748b', font: { size: 10 } },
+                            min: 0,
+                            max: 100
+                        }
+                    }
+                }
+            });
+        }
+
+        function calculateDecayCurve() {
+            decayDataTheoretical = [];
+            for (let t = 0; t < maxDataPoints * 0.5; t += 0.5) {
+                const lambda = Math.LN2 / halfLife;
+                const conc = initConc * Math.exp(-lambda * t);
+                decayDataTheoretical.push(conc.toFixed(2));
+            }
+        }
+
+        // Live parameter synchronization
+        function updateParameters() {
+            initConc = parseFloat(inputInitConc.value);
+            halfLife = parseFloat(inputHalfLife.value);
+            k_f = parseFloat(inputKf.value);
+            k_r = parseFloat(inputKr.value);
+
+            valInitConc.innerText = `${initConc} ppm`;
+            valHalfLife.innerText = `${halfLife.toFixed(1)} 시간`;
+            valKf.innerText = `${k_f.toFixed(2)} /h`;
+            valKr.innerText = `${k_r.toFixed(2)} /h`;
+
+            // Calculate equilibrium constant Kc
+            const kc = (k_f / k_r).toFixed(2);
+            labelKc.innerText = kc;
+
+            // Instantly update decay preview graph
+            calculateDecayCurve();
+            if (decayChart) {
+                decayChart.data.datasets[1].data = decayDataTheoretical;
+                decayChart.options.scales.y.max = Math.max(200, initConc * 1.1);
+                decayChart.update('none');
+            }
+
+            // Toggle active preset highlight class
+            document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('border-emerald-500', 'bg-emerald-500/10'));
+        }
+
+        // Apply pre-defined chemical configurations
+        function applyPreset(type) {
+            resetSimulation();
+            if (type === 'aspirin') {
+                inputInitConc.value = 120;
+                inputHalfLife.value = 3.0;
+                inputKf.value = 0.22;
+                inputKr.value = 0.08;
+                document.getElementById('btn-aspirin').classList.add('border-emerald-500', 'bg-emerald-500/10');
+            } else if (type === 'ibuprofen') {
+                inputInitConc.value = 150;
+                inputHalfLife.value = 2.0;
+                inputKf.value = 0.35;
+                inputKr.value = 0.15;
+                document.getElementById('btn-ibuprofen').classList.add('border-emerald-500', 'bg-emerald-500/10');
+            } else if (type === 'caffeine') {
+                inputInitConc.value = 80;
+                inputHalfLife.value = 5.0;
+                inputKf.value = 0.12;
+                inputKr.value = 0.04;
+                document.getElementById('btn-caffeine').classList.add('border-emerald-500', 'bg-emerald-500/10');
+            }
+            updateParameters();
+        }
+
+        // Play/Pause Core engine
+        function toggleSimulation() {
+            if (time >= 24) {
+                resetSimulation();
+            }
+
+            if (isRunning) {
+                // Pause
+                isRunning = false;
+                clearInterval(simInterval);
+                playBtn.innerHTML = `<i class="fa-solid fa-play"></i> 시뮬레이션 재개`;
+                playBtn.className = "flex-1 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-2.5 px-4 rounded-xl transition-all flex items-center justify-center gap-2";
+            } else {
+                // Start
+                isRunning = true;
+                simInterval = setInterval(simulationStep, 150); // Every 150ms for smooth speed
+                playBtn.innerHTML = `<i class="fa-solid fa-pause"></i> 일시 정지`;
+                playBtn.className = "flex-1 bg-rose-500 hover:bg-rose-600 text-white font-bold py-2.5 px-4 rounded-xl transition-all flex items-center justify-center gap-2";
+            }
+        }
+
+        // Reset all states
+        function resetSimulation() {
+            isRunning = false;
+            clearInterval(simInterval);
+            time = 0;
+            currentA = 100;
+            currentB = 0;
+
+            // Reset curves
+            eqLabels = [];
+            eqDataA = [];
+            eqDataB = [];
+            decayDataRealtime = [];
+
+            if (decayChart) {
+                decayChart.data.datasets[0].data = [];
+                decayChart.update();
+            }
+
+            if (eqChart) {
+                eqChart.data.labels = [];
+                eqChart.data.datasets[0].data = [];
+                eqChart.data.datasets[1].data = [];
+                eqChart.update();
+            }
+
+            // Reset control label
+            playBtn.innerHTML = `<i class="fa-solid fa-play"></i> 시뮬레이션 시작`;
+            playBtn.className = "flex-1 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold py-2.5 px-4 rounded-xl transition-all flex items-center justify-center gap-2";
+
+            // Status Update
+            statusCard.className = "bg-blue-500/10 border border-blue-500/20 rounded-xl p-3 mb-4";
+            statusIcon.innerHTML = `<i class="fa-solid fa-circle-info"></i>`;
+            statusIcon.className = "text-blue-400 text-base mt-0.5";
+            statusTitle.innerText = "초기 상태 대기 중";
+            statusDesc.innerText = "파라미터를 입력하고 시작 버튼을 눌러 24시간 평형 상태를 시뮬레이션하십시오.";
+
+            // Reset dynamic badges
+            equilibriumBadge.className = "px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-800 text-slate-400 border border-slate-700";
+            equilibriumBadge.innerHTML = `<i class="fa-solid fa-circle-minus mr-1"></i>대기 중`;
+            equilibriumBadgeTop.className = "px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-400";
+            equilibriumBadgeTop.innerText = "대기 중";
+
+            labelQc.innerText = "0.00";
+            labelPercentA.innerText = "100 %";
+            labelPercentB.innerText = "0 %";
+
+            initParticles();
+        }
+
+        // Realtime integration step (Accumulates beautifully up to 24 Hours)
+        function simulationStep() {
+            if (time >= 24) {
+                // Automatically stop at exactly 24 Hours
+                isRunning = false;
+                clearInterval(simInterval);
+                playBtn.innerHTML = `<i class="fa-solid fa-rotate-left"></i> 다시 시작`;
+                playBtn.className = "flex-1 bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-2.5 px-4 rounded-xl transition-all flex items-center justify-center gap-2";
+                
+                statusCard.className = "bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-3 mb-4 transition-all";
+                statusIcon.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400"></i>`;
+                statusIcon.className = "text-emerald-400 text-base mt-0.5";
+                statusTitle.innerText = "24시간 분석 완료";
+                statusDesc.innerText = "24시간 주기 관찰이 완료되었습니다. 최종 상태 비율은 활성(A): " + Math.round(currentA) + "%, 비활성(B): " + Math.round(currentB) + "% 입니다.";
+                return;
+            }
+
+            time += 0.4; // Steps forward to make the simulation complete elegantly within ~10 seconds
+            if (time > 24) time = 24;
+
+            // 1. Calculate and update Realtime Exponential decay
+            const lambda = Math.LN2 / halfLife;
+            const currentDecayVal = initConc * Math.exp(-lambda * time);
+            decayDataRealtime.push(currentDecayVal.toFixed(2));
+
+            if (decayChart) {
+                decayChart.data.datasets[0].data = decayDataRealtime;
+                decayChart.update('none');
+            }
+
+            // 2. Dynamic equations solver (Euler integration)
+            const rate_A_to_B = k_f * currentA;
+            const rate_B_to_A = k_r * currentB;
+
+            const d_A = -rate_A_to_B + rate_B_to_A;
+            const d_B = rate_A_to_B - rate_B_to_A;
+
+            currentA += d_A * 0.4;
+            currentB += d_B * 0.4;
+
+            // Clamping bounds
+            currentA = Math.max(0, Math.min(100, currentA));
+            currentB = Math.max(0, Math.min(100, currentB));
+
+            // Append live graph values (Cumulative up to 24h)
+            eqLabels.push(`${time.toFixed(1)}h`);
+            eqDataA.push(currentA.toFixed(1));
+            eqDataB.push(currentB.toFixed(1));
+
+            if (eqChart) {
+                eqChart.data.labels = eqLabels;
+                eqChart.data.datasets[0].data = eqDataA;
+                eqChart.data.datasets[1].data = eqDataB;
+                eqChart.update('none');
+            }
+
+            // Calculate scientific metrics
+            const qc = currentA > 0 ? (currentB / currentA) : 99.9;
+            const kc = k_f / k_r;
+
+            labelQc.innerText = qc.toFixed(2);
+            labelPercentA.innerText = `${Math.round(currentA)} %`;
+            labelPercentB.innerText = `${Math.round(currentB)} %`;
+
+            // State classification & Alert display
+            const ratioDiff = Math.abs(qc - kc);
+            if (ratioDiff < 0.05) {
+                // Chemical Equilibrium achieved
+                statusCard.className = "bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-3 mb-4 transition-all";
+                statusIcon.innerHTML = `<i class="fa-solid fa-circle-check"></i>`;
+                statusIcon.className = "text-emerald-400 text-base mt-0.5";
+                statusTitle.innerText = "동적 평형 도달 완료";
+                statusDesc.innerText = `현재 시간 ${time.toFixed(1)}h: 정반응과 역반응 속도가 대등하게 일치하여 일정한 농도가 유지되고 있습니다.`;
+                
+                // Update Badge UI to green
+                equilibriumBadge.className = "px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 animate-pulse";
+                equilibriumBadge.innerHTML = `<i class="fa-solid fa-circle-check mr-1"></i>평형 도달 완료`;
+                
+                equilibriumBadgeTop.className = "px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-400 animate-pulse";
+                equilibriumBadgeTop.innerText = "평형 도달";
+            } else {
+                // Reacting / Adjusting state
+                statusCard.className = "bg-amber-500/10 border border-amber-500/20 rounded-xl p-3 mb-4 transition-all";
+                statusIcon.innerHTML = `<i class="fa-solid fa-arrows-spin animate-spin"></i>`;
+                statusIcon.className = "text-amber-400 text-base mt-0.5";
+                statusTitle.innerText = `반응 진행 중 (${time.toFixed(1)}h / 24.0h)`;
+                statusDesc.innerText = `반응지수 Q(${qc.toFixed(2)})가 평형상수 K(${kc.toFixed(2)})로 수렴하는 중입니다.`;
+
+                // Update Badge UI to amber
+                equilibriumBadge.className = "px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30";
+                equilibriumBadge.innerHTML = `<i class="fa-solid fa-arrows-spin mr-1 animate-spin"></i>평형 이동 중`;
+
+                equilibriumBadgeTop.className = "px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-400";
+                equilibriumBadgeTop.innerText = "이동 중";
+            }
+        }
+
+        // Initialize setup on window ready
+        window.onload = function() {
+            // Event listeners
+            inputInitConc.addEventListener('input', updateParameters);
+            inputHalfLife.addEventListener('input', updateParameters);
+            inputKf.addEventListener('input', updateParameters);
+            inputKr.addEventListener('input', updateParameters);
+
+            // Initialize graphs first, then update parameters & particles
+            initCharts();
+            updateParameters();
+            initParticles();
+            
+            // Core canvas animation engine loop start
+            updateParticleVisualization();
+        };
+    </script>
+</body>
+</html>
